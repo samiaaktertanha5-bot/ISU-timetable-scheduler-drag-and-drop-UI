@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISU Timetable Scheduler - Multi-Role Dashboard</title>
+    
+    <link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css' rel='stylesheet' />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #1e3a8a;
+            --secondary-color: #15803d;
+            --faculty-color: #7c3aed;
+            --accent-color: #ef4444;
+            --bg-color: #f4f6f9;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            overflow-x: hidden;
+        }
+
+        /* হেডার ও নেভিগেশন বার */
+        .navbar {
+            background-color: #ffffff;
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border-bottom: 4px solid var(--primary-color);
+            position: relative;
+            z-index: 10;
+        }
+
+        .nav-left { display: flex; align-items: center; gap: 15px; }
+        /* লোগোর গোল ভাব দূর করে আসল চারকোনা/শিল্ড শেপ বজায় রাখা হলো */
+        .uni-logo-img { width: 55px; height: 55px; object-fit: contain; }
+        .uni-title-section h1 { margin: 0; font-size: 22px; color: var(--primary-color); font-weight: 800; }
+        .uni-title-section p { margin: 2px 0 0 0; font-size: 12px; color: #6b7280; font-weight: 600; text-transform: uppercase; }
+
+        .nav-right { display: flex; align-items: center; gap: 25px; }
+        .contact-info { display: flex; align-items: center; gap: 20px; font-size: 14px; color: #4b5563; font-weight: 600; }
+        .contact-item { display: flex; align-items: center; gap: 8px; }
+        .contact-item i { color: var(--primary-color); font-size: 16px; }
+        .nav-btn { background-color: var(--accent-color); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; display: none; }
+
+        /* ☰ স্লাইডিং মেনু টগল বাটন */
+        #menu-toggle-btn {
+            position: fixed;
+            top: 100px;
+            left: 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: -320px;
+            width: 300px;
+            height: 100%;
+            background-color: #ffffff;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            padding: 80px 20px 20px 20px;
+            box-sizing: border-box;
+            z-index: 90;
+            overflow-y: auto;
+        }
+        .sidebar.active { left: 0; }
+
+        /* প্রোফাইল কার্ড */
+        .profile-card { text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #e5e7eb; position: relative; }
+        .profile-img { width: 75px; height: 75px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary-color); margin-bottom: 8px; }
+        .profile-info h3 { margin: 5px 0; color: #1f2937; font-size: 16px; }
+        .profile-info p { margin: 0; color: #6b7280; font-size: 13px; }
+        
+        /* প্রোফাইল এডিট বাটন */
+        .edit-profile-trigger {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: none;
+            border: none;
+            color: var(--primary-color);
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        /* ফিল্টার ও সেটিংস বক্স */
+        .filter-box, .settings-box { background: #f3f4f6; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
+        .filter-box label, .settings-box label { font-weight: bold; color: var(--primary-color); display: block; margin-bottom: 8px; font-size: 14px; }
+        .filter-box input, .settings-box input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; margin-bottom: 8px; }
+        .filter-btn, .save-settings-btn { width: 100%; padding: 10px; background-color: var(--primary-color); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        .save-settings-btn { background-color: var(--secondary-color); }
+
+        /* এডমিন কন্ট্রোল প্যানেল */
+        #external-events { padding: 12px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; margin-bottom: 15px; }
+        #external-events h3 { font-size: 14px; margin: 0 0 10px 0; color: #4b5563; }
+        .add-course-box { padding: 12px; border: 1px solid #d1d5db; background: #ffffff; border-radius: 8px; }
+        .add-course-box input, .add-course-box select { width: 100%; padding: 9px; border: 1px solid #d1d5db; border-radius: 4px; margin-bottom: 8px; box-sizing: border-box; }
+        .add-btn { width: 100%; padding: 9px; background-color: var(--secondary-color); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        
+        .course-manage-item { display: flex; justify-content: space-between; align-items: center; background: #f3f4f6; padding: 6px; margin: 5px 0; border-radius: 4px; font-size: 11px; }
+        .crud-btn { border: none; padding: 4px 6px; border-radius: 3px; cursor: pointer; color: white; }
+        .btn-edit { background-color: #f59e0b; margin-right: 2px; }
+        .btn-delete { background-color: #ef4444; }
+
+        /* হোমপেজ স্লাইডশো */
+        #home-page { max-width: 1000px; margin: 40px auto; padding: 0 20px; text-align: center; }
+        .slideshow-container { background: linear-gradient(rgba(30, 58, 138, 0.85), rgba(30, 58, 138, 0.85)), url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=800&q=80'); background-size: cover; padding: 80px 40px; border-radius: 12px; color: white; font-size: 24px; font-weight: 600; margin: 30px auto; min-height: 60px; display: flex; align-items: center; justify-content: center; }
+        .portal-btn { background-color: var(--primary-color); color: white; padding: 14px 35px; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; }
+
+        /* লগইন ফর্ম */
+        .login-container { max-width: 400px; margin: 60px auto; background: #ffffff; padding: 35px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); display: none; border-top: 5px solid var(--primary-color); }
+        .login-container h2 { text-align: center; color: var(--primary-color); margin-top: 0; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 6px; color: #4b5563; font-weight: 600; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; }
+        .login-btn { width: 100%; padding: 12px; background-color: var(--primary-color); color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; }
+        .error-msg { color: #dc2626; text-align: center; display: none; margin-top: 10px; }
+        .success-msg { color: var(--secondary-color); text-align: center; display: none; margin-top: 10px; }
+        .switch-form { text-align: center; margin-top: 20px; color: #6b7280; }
+        .switch-form a { color: var(--primary-color); text-decoration: none; cursor: pointer; font-weight: 600; }
+
+        /* মেইন ক্যালেন্ডার এরিয়া */
+        #main-dashboard { padding: 30px; display: none; }
+        #calendar-container { background: #ffffff; padding: 20px; border-radius: 8px; border: 1px solid #d1d5db; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+
+        /* সিএসএস ফিক্স */
+        .fc-event {
+            margin: 2px 0 !important;
+            cursor: pointer;
+            background-color: var(--primary-color) !important;
+            border: 1px solid rgba(255,255,255,0.3) !important;
+            padding: 8px 10px !important;
+            border-radius: 6px !important;
+            color: white !important;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.16);
+            white-space: normal !important; 
+            overflow: visible !important;
+            word-break: break-word !important;
+            display: block !important;
+        }
+
+        .fc-event-main { overflow: visible !important; white-space: normal !important; }
+        .fc-event-title { font-weight: 700 !important; font-size: 13px !important; line-height: 1.4 !important; color: #ffffff !important; margin-top: 4px !important; display: block !important; }
+        .fc-event-time { font-size: 11px !important; font-weight: bold !important; color: #f3f4f6 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.3); padding-bottom: 3px; margin-bottom: 4px; display: block !important; }
+        
+        .fc-timegrid-event-harness { margin-right: 0px !important; }
+        .fc-timegrid-row, .fc-timegrid-slot { height: 85px !important; }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <div class="nav-left">
+            <!-- 🔗 নিচে src="..." এর ভেতর আপনার লোগোর অনলাইন ইউআরএল পেস্ট করুন -->
+            <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ5-s3ROtedEaZLsaHN6pqfEH3t0Sjet7T2LTqEkrPd0Q&s=10ss" alt="ISU Logo" class="uni-logo-img">
+            <div class="uni-title-section">
+                <h1 id="nav-title">International Standard University</h1>
+                <p id="nav-subtitle">Center for Academic Excellence</p>
+            </div>
+        </div>
+        <div class="nav-right">
+            <div class="contact-info" id="header-contact">
+                <div class="contact-item"><i class="fa-solid fa-phone"></i> <span>+880 1234-567890</span></div>
+                <div class="contact-item"><i class="fa-solid fa-envelope"></i> <span>info@isu.edu.bd</span></div>
+            </div>
+            <button id="logout-btn" class="nav-btn" onclick="triggerLogout()"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+
+    <button id="menu-toggle-btn" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+
+    <div id="side-panel" class="sidebar">
+        <div class="profile-card">
+            <button class="edit-profile-trigger" onclick="toggleSettingsBox()" title="Edit Profile"><i class="fa-solid fa-gear"></i></button>
+            <img src="" id="display-profile-img" class="profile-img" alt="User">
+            <div class="profile-info">
+                <h3 id="display-name">User Name</h3>
+                <p id="display-id">ID: 000-000</p>
+                <p><small id="display-role" style="font-weight: bold;"></small></p>
+            </div>
+        </div>
+
+        <div id="profile-settings-area" class="settings-box" style="display: none;">
+            <label><i class="fa-solid fa-user-edit"></i> Edit Name:</label>
+            <input type="text" id="edit-profile-name" placeholder="Enter Name">
+            <label><i class="fa-solid fa-id-card"></i> Edit ID:</label>
+            <input type="text" id="edit-profile-id" placeholder="Enter ID">
+            <button class="save-settings-btn" onclick="saveLiveProfile()">Update Profile</button>
+        </div>
+
+        <div id="user-filter-area" class="filter-box" style="display: none;">
+            <label for="batch-search"><i class="fa-solid fa-search"></i> Filter Routine (Batch):</label>
+            <input type="text" id="batch-search" placeholder="e.g., Batch-10">
+            <button class="filter-btn" style="background-color: var(--secondary-color);" onclick="filterTimetable('batch')">Search Batch</button>
+        </div>
+
+        <div id="faculty-filter-area" class="filter-box" style="display: none;">
+            <label for="course-search"><i class="fa-solid fa-book-open"></i> Faculty Search (Course):</label>
+            <input type="text" id="course-search" placeholder="e.g., CSE 3102 / Web">
+            <button class="filter-btn" style="background-color: var(--faculty-color);" onclick="filterTimetable('course')">Filter Routine</button>
+        </div>
+
+        <div id="admin-crud-area" style="display: none;">
+            <div id="external-events">
+                <h3>Drag Courses</h3>
+                <div id="course-list"></div>
+            </div>
+            <div class="add-course-box">
+                <h4 id="crud-title" style="margin:0 0 8px 0; font-size:14px;">Add New Course</h4>
+                <input type="hidden" id="edit-index" value="">
+                <input type="text" id="new-course-name" placeholder="Title/Code">
+                <select id="new-course-batch">
+                    <option value="Batch-10">Batch-10</option>
+                    <option value="Batch-11">Batch-11</option>
+                    <option value="Batch-12">Batch-12</option>
+                </select>
+                <button class="add-btn" id="crud-btn-submit" onclick="addOrUpdateCourse()">Save Course</button>
+                <h5 style="margin: 10px 0 5px 0; color: #4b5563;">Manage List:</h5>
+                <div id="admin-crud-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="home-page">
+        <h2>Welcome to ISU Academic Portal</h2>
+        <div class="slideshow-container" id="slideshow">Loading Portal System...</div>
+        <button class="portal-btn" onclick="showPage('login')">Go to Login / Register Portal</button>
+    </div>
+
+    <div id="login-page" class="login-container">
+        <h2 id="form-title">Portal Login</h2>
+        <div class="input-group" id="reg-id-group" style="display:none;">
+            <label>Student/Faculty ID</label>
+            <input type="text" id="user-id" placeholder="e.g., 2026-10-045">
+        </div>
+        <div class="input-group">
+            <label>Username</label>
+            <input type="text" id="username" placeholder="Username">
+        </div>
+        <div class="input-group">
+            <label>Password</label>
+            <input type="password" id="password" placeholder="Password">
+        </div>
+        <button class="login-btn" id="submit-btn" onclick="handleLogin()">Login</button>
+        <p id="error" class="error-msg">Invalid Credentials!</p>
+        <p id="success" class="success-msg">Account Registered! Please Login.</p>
+        <div class="switch-form" id="toggle-text">
+            Don't have an account? <a onclick="toggleForm('register')">Register here</a>
+        </div>
+    </div>
+
+    <div id="main-dashboard">
+        <div id="calendar-container">
+            <div id='calendar'></div>
+        </div>
+    </div>
+
+    <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
+
+    <script>
+        var adminProfile = JSON.parse(localStorage.getItem('isu_admin_prof')) || { name: "Admin Khan", id: "ISU-ADMIN-01" };
+        var facultyProfile = JSON.parse(localStorage.getItem('isu_fac_prof')) || { name: "Dr. Faculty Member", id: "ISU-FAC-102" };
+        
+        var currentCalendar = null;
+        var currentRole = "user"; 
+
+        var globalCourses = [
+            { title: "CSE 3102 - Web Programming Lab (Room 305)", batch: "Batch-10" },
+            { title: "MAT 2208 - Mathematics IV (Room 701)", batch: "Batch-10" },
+            { title: "CSE 2207 - OOP Lecture", batch: "Batch-11" }
+        ];
+
+        var defaultEvents = [
+            { id: 'ev_1', title: '[Batch-10] CSE 3102 - Web Programming Lab (Room 305)', start: '2026-06-14T08:00:00', end: '2026-06-14T11:00:00', batch: 'Batch-10' }
+        ];
+
+        var globalCalendarEvents = JSON.parse(localStorage.getItem('isu_saved_timetable')) || defaultEvents;
+
+        var slides = [
+            "Welcome to International Standard University Portal",
+            "Notice: Multi-Role Dashboard with Custom Filtering Enabled!",
+            "Faculty Members can now search specific schedules by Course Codes."
+        ];
+        var currentSlide = 0;
+        setInterval(function() {
+            currentSlide = (currentSlide + 1) % slides.length;
+            var slideEl = document.getElementById('slideshow');
+            if(slideEl) slideEl.innerText = slides[currentSlide];
+        }, 3000);
+
+        function toggleSidebar() {
+            document.getElementById('side-panel').classList.toggle('active');
+        }
+
+        function toggleSettingsBox() {
+            var box = document.getElementById('profile-settings-area');
+            var currentUser = document.getElementById('username').value.trim();
+
+            if(box.style.display === "none") {
+                box.style.display = "block";
+                if(currentRole === "admin") {
+                    document.getElementById('edit-profile-name').value = adminProfile.name;
+                    document.getElementById('edit-profile-id').value = adminProfile.id;
+                } else if(currentRole === "faculty") {
+                    document.getElementById('edit-profile-name').value = facultyProfile.name;
+                    document.getElementById('edit-profile-id').value = facultyProfile.id;
+                } else {
+                    var stored = localStorage.getItem('user_' + currentUser);
+                    var defaultId = stored ? JSON.parse(stored).id : "000-000";
+                    var userProfile = JSON.parse(localStorage.getItem('profile_' + currentUser)) || { name: currentUser, id: defaultId };
+                    
+                    document.getElementById('edit-profile-name').value = userProfile.name;
+                    document.getElementById('edit-profile-id').value = userProfile.id;
+                }
+            } else {
+                box.style.display = "none";
+            }
+        }
+
+        function saveLiveProfile() {
+            var inputName = document.getElementById('edit-profile-name').value.trim();
+            var inputId = document.getElementById('edit-profile-id').value.trim();
+            var currentUser = document.getElementById('username').value.trim();
+
+            if(!inputName || !inputId) { alert("Name and ID cannot be empty!"); return; }
+
+            if(currentRole === "admin") {
+                adminProfile.name = inputName;
+                adminProfile.id = inputId;
+                localStorage.setItem('isu_admin_prof', JSON.stringify(adminProfile));
+                loadUserProfile(adminProfile.name, adminProfile.id, "admin");
+            } else if(currentRole === "faculty") {
+                facultyProfile.name = inputName;
+                facultyProfile.id = inputId;
+                localStorage.setItem('isu_fac_prof', JSON.stringify(facultyProfile));
+                loadUserProfile(facultyProfile.name, facultyProfile.id, "faculty");
+            } else {
+                var newUserProfile = { name: inputName, id: inputId };
+                localStorage.setItem('profile_' + currentUser, JSON.stringify(newUserProfile));
+                loadUserProfile(newUserProfile.name, newUserProfile.id, "student");
+            }
+            document.getElementById('profile-settings-area').style.display = "none";
+        }
+
+        function showPage(page) {
+            document.getElementById('home-page').style.display = page === 'home' ? 'block' : 'none';
+            document.getElementById('login-page').style.display = page === 'login' ? 'block' : 'none';
+            document.getElementById('main-dashboard').style.display = page === 'dashboard' ? 'block' : 'none';
+            document.getElementById('logout-btn').style.display = page === 'dashboard' ? 'block' : 'none';
+            document.getElementById('menu-toggle-btn').style.display = page === 'dashboard' ? 'flex' : 'none';
+            document.getElementById('header-contact').style.display = page === 'dashboard' ? 'none' : 'flex';
+            document.getElementById('side-panel').classList.remove('active');
+        }
+
+        function toggleForm(type) {
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('success').style.display = 'none';
+            if(type === 'register') {
+                document.getElementById('form-title').innerText = "Portal Registration";
+                document.getElementById('reg-id-group').style.display = "block";
+                document.getElementById('submit-btn').innerText = "Register";
+                document.getElementById('toggle-text').innerHTML = 'Already have an account? <a onclick="toggleForm(\'login\')">Login here</a>';
+                document.getElementById('submit-btn').setAttribute('onclick', 'handleRegister()');
+            } else {
+                document.getElementById('form-title').innerText = "Portal Login";
+                document.getElementById('reg-id-group').style.display = "none";
+                document.getElementById('submit-btn').innerText = "Login";
+                document.getElementById('toggle-text').innerHTML = 'Don\'t have an account? <a onclick="toggleForm(\'register\')">Register here</a>';
+                document.getElementById('submit-btn').setAttribute('onclick', 'handleLogin()');
+            }
+        }
+
+        function handleRegister() {
+            var userId = document.getElementById('user-id').value.trim();
+            var user = document.getElementById('username').value.trim();
+            var pass = document.getElementById('password').value.trim();
+            if(!userId || !user || !pass) { alert("Fields cannot be empty!"); return; }
+            localStorage.setItem('user_' + user, JSON.stringify({ id: userId, password: pass }));
+            document.getElementById('success').style.display = 'block';
+            toggleForm('login');
+        }
+
+        function handleLogin() {
+            var user = document.getElementById('username').value.trim();
+            var pass = document.getElementById('password').value.trim();
+
+            if (user === "admin" && pass === "university123") {
+                currentRole = "admin";
+                loadUserProfile(adminProfile.name, adminProfile.id, "admin");
+                setupDashboard(true);
+            } else if (user === "teacher" && pass === "faculty123") {
+                currentRole = "faculty";
+                loadUserProfile(facultyProfile.name, facultyProfile.id, "faculty");
+                setupDashboard(false);
+            } else {
+                var stored = localStorage.getItem('user_' + user);
+                if(stored) {
+                    var parsed = JSON.parse(stored);
+                    if(parsed.password === pass) {
+                        currentRole = "user";
+                        var userProfile = JSON.parse(localStorage.getItem('profile_' + user)) || { name: user, id: parsed.id };
+                        loadUserProfile(userProfile.name, userProfile.id, "student");
+                        setupDashboard(false);
+                        return;
+                    }
+                }
+                document.getElementById('error').style.display = 'block';
+            }
+        }
+
+        function loadUserProfile(name, id, roleType) {
+            document.getElementById('display-name').innerText = name;
+            document.getElementById('display-id').innerText = "ID: " + id;
+            
+            if(roleType === "admin") {
+                document.getElementById('display-role').innerText = "Faculty Admin Access";
+                document.getElementById('display-role').style.color = "var(--secondary-color)";
+                document.getElementById('display-profile-img').src = "https://www.w3schools.com/howto/img_avatar.png";
+                document.getElementById('user-filter-area').style.display = 'none';
+                document.getElementById('faculty-filter-area').style.display = 'none';
+                document.getElementById('admin-crud-area').style.display = 'block';
+            } else if(roleType === "faculty") {
+                document.getElementById('display-role').innerText = "Faculty Member";
+                document.getElementById('display-role').style.color = "var(--faculty-color)";
+                document.getElementById('display-profile-img').src = "https://www.w3schools.com/howto/img_avatar.png";
+                document.getElementById('user-filter-area').style.display = 'none';
+                document.getElementById('faculty-filter-area').style.display = 'block';
+                document.getElementById('admin-crud-area').style.display = 'none';
+            } else {
+                document.getElementById('display-role').innerText = "Student Dashboard";
+                document.getElementById('display-role').style.color = "var(--primary-color)";
+                document.getElementById('display-profile-img').src = "https://www.w3schools.com/howto/img_avatar2.png";
+                document.getElementById('user-filter-area').style.display = 'block';
+                document.getElementById('faculty-filter-area').style.display = 'none';
+                document.getElementById('admin-crud-area').style.display = 'none';
+            }
+        }
+
+        function setupDashboard(isAdmin) {
+            showPage('dashboard');
+            renderCourseLists();
+            globalCalendarEvents = JSON.parse(localStorage.getItem('isu_saved_timetable')) || defaultEvents;
+            initializeCalendar(isAdmin, globalCalendarEvents);
+        }
+
+        function renderCourseLists() {
+            var courseListContainer = document.getElementById('course-list');
+            var crudListContainer = document.getElementById('admin-crud-list');
+            if(!courseListContainer || !crudListContainer) return;
+            courseListContainer.innerHTML = "";
+            crudListContainer.innerHTML = "";
+
+            globalCourses.forEach(function(course, index) {
+                var dragDiv = document.createElement('div');
+                dragDiv.className = 'fc-event';
+                dragDiv.setAttribute('data-title', '[' + course.batch + '] ' + course.title);
+                dragDiv.setAttribute('data-batch', course.batch);
+                dragDiv.innerText = course.batch + ": " + course.title;
+                courseListContainer.appendChild(dragDiv);
+
+                var crudDiv = document.createElement('div');
+                crudDiv.className = 'course-manage-item';
+                crudDiv.innerHTML = '<span>' + course.batch + ' - ' + course.title.substring(0,12) + '..</span>' +
+                                    '<div>' +
+                                    '<button class="crud-btn btn-edit" onclick="editCourse(' + index + ')"><i class="fa-solid fa-edit"></i></button>' +
+                                    '<button class="crud-btn btn-delete" onclick="deleteCourse(' + index + ')"><i class="fa-solid fa-trash"></i></button>' +
+                                    '</div>';
+                crudListContainer.appendChild(crudDiv);
+            });
+            if (currentCalendar && currentRole === "admin") { initializeDragAndDrop(); }
+        }
+
+        function addOrUpdateCourse() {
+            var name = document.getElementById('new-course-name').value.trim();
+            var batch = document.getElementById('new-course-batch').value;
+            var editIndex = document.getElementById('edit-index').value;
+            if(!name) return;
+
+            if(editIndex === "") {
+                globalCourses.push({ title: name, batch: batch });
+            } else {
+                globalCourses[parseInt(editIndex)] = { title: name, batch: batch };
+                document.getElementById('edit-index').value = "";
+                document.getElementById('crud-title').innerText = "Add New Course";
+                document.getElementById('crud-btn-submit').innerText = "Save Course";
+            }
+            document.getElementById('new-course-name').value = "";
+            renderCourseLists();
+        }
+
+        function editCourse(index) {
+            var course = globalCourses[index];
+            document.getElementById('new-course-name').value = course.title;
+            document.getElementById('new-course-batch').value = course.batch;
+            document.getElementById('edit-index').value = index;
+            document.getElementById('crud-title').innerText = "Update Course";
+            document.getElementById('crud-btn-submit').innerText = "Update";
+        }
+
+        function deleteCourse(index) {
+            if(confirm("Delete this course from list?")) {
+                globalCourses.splice(index, 1);
+                renderCourseLists();
+            }
+        }
+
+        function filterTimetable(filterType) {
+            var searchKey = "";
+            if (filterType === 'batch') {
+                searchKey = document.getElementById('batch-search').value.trim().toLowerCase();
+            } else if (filterType === 'course') {
+                searchKey = document.getElementById('course-search').value.trim().toLowerCase();
+            }
+
+            var allSavedEvents = JSON.parse(localStorage.getItem('isu_saved_timetable')) || defaultEvents;
+            
+            if(searchKey === "") {
+                initializeCalendar(currentRole === "admin", allSavedEvents);
+                return;
+            }
+            
+            var filtered = allSavedEvents.filter(function(ev) {
+                return ev.title.toLowerCase().includes(searchKey) || ev.batch.toLowerCase().includes(searchKey);
+            });
+            initializeCalendar(currentRole === "admin", filtered);
+        }
+
+        function triggerLogout() {
+            showPage('home');
+            document.getElementById('profile-settings-area').style.display = "none";
+            document.getElementById('username').value = "";
+            document.getElementById('password').value = "";
+        }
+
+        function initializeDragAndDrop() {
+            var containerEl = document.getElementById('external-events');
+            if(!containerEl) return;
+            new FullCalendar.Draggable(containerEl, {
+                itemSelector: '.fc-event',
+                eventData: function(eventEl) {
+                    return {
+                        title: eventEl.getAttribute('data-title'),
+                        create: true,
+                        extendedProps: { batch: eventEl.getAttribute('data-batch') }
+                    };
+                }
+            });
+        }
+
+        function initializeCalendar(isEditable, eventDataSource) {
+            var calendarEl = document.getElementById('calendar');
+            calendarEl.innerHTML = ''; 
+
+            if(isEditable) { initializeDragAndDrop(); }
+
+            currentCalendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'timeGridWeek',
+                initialDate: '2026-06-14',
+                editable: isEditable, 
+                droppable: isEditable,
+                slotMinTime: '08:00:00',
+                slotMaxTime: '18:00:00',
+                slotDuration: '00:30:00',
+                slotLabelInterval: '01:00',
+                allDaySlot: false,
+                height: 'auto',
+                events: eventDataSource,
+                eventMaxStack: 1, 
+                
+                eventReceive: function(info) {
+                    var uniqueId = 'ev_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                    info.event.setProp('id', uniqueId);
+                    setTimeout(function() {
+                        saveCurrentCalendarState();
+                    }, 50);
+                },
+                eventDrop: function(info) {
+                    saveCurrentCalendarState();
+                },
+                eventResize: function(info) {
+                    saveCurrentCalendarState();
+                }
+            });
+            currentCalendar.render();
+        }
+
+        function saveCurrentCalendarState() {
+            if (!currentCalendar) return;
+            var currentEvents = currentCalendar.getEvents();
+            var eventsArray = [];
+            var seenEvents = {};
+            
+            currentEvents.forEach(function(ev) {
+                var uniqueKey = ev.title + '_' + ev.startStr + '_' + ev.endStr;
+                if (!seenEvents[uniqueKey]) {
+                    seenEvents[uniqueKey] = true;
+                    eventsArray.push({
+                        id: ev.id || 'ev_' + Date.now(),
+                        title: ev.title,
+                        start: ev.startStr,
+                        end: ev.endStr,
+                        batch: ev.extendedProps.batch || 'Batch-10'
+                    });
+                }
+            });
+            
+            globalCalendarEvents = eventsArray;
+            localStorage.setItem('isu_saved_timetable', JSON.stringify(eventsArray));
+            if(currentCalendar) {
+                currentCalendar.refetchEvents();
+            }
+        }
+    </script>
+</body>
+</html>
